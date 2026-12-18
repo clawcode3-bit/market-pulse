@@ -232,6 +232,38 @@ cloudflared tunnel --url http://127.0.0.1:5173
 
 注意：项目本身没有登录鉴权，公网暴露前请自行加反向代理 Basic Auth 或 Cloudflare Access。
 
+### 线上主机（212.64.20.113:5173）
+
+线上跑在 Ubuntu 云主机上，由 Docker 容器 `market-pulse` 提供服务：
+
+| 项目 | 位置 |
+| --- | --- |
+| 运行中的容器 | `market-pulse`（镜像 `market-pulse:<package.json 版本>`，端口 `5173`，`--restart unless-stopped`） |
+| 服务器代码目录 | `/home/ubuntu/market-pulse`（git 工作区，origin 指向下面的 bare 仓库） |
+| 服务器 bare 仓库 | `/home/ubuntu/repos/market-pulse.git`（`post-receive` 钩子自动部署） |
+| 部署脚本 | `scripts/deploy.sh`（构建镜像 → 替换容器 → 健康检查，失败回滚上一个镜像） |
+
+更新流程（本地仓库）：
+
+```bash
+# 1) 改代码并提交
+git add -A && git commit -m "feat: ..."
+
+# 2) 同步到 GitHub
+git push origin main
+
+# 3) 部署到线上服务器
+git push deploy main
+```
+
+`git push deploy main` 会触发服务器 bare 仓库的 `post-receive` 钩子：把 `/home/ubuntu/market-pulse` 更新到最新提交，再执行 `scripts/deploy.sh` 重建并重启容器。推送输出里会看到构建日志和 `[deploy] OK ...`；最后访问 <http://212.64.20.113:5173/> 或 `curl http://212.64.20.113:5173/api/health` 确认。
+
+同步 GitHub 时如果遇到 `Error in the HTTP2 framing layer`，用 `git -c http.version=HTTP/1.1 push origin main`（本仓库已设置 `http.version=HTTP/1.1`）。如果改动包含 `.github/workflows/` 下的文件，GitHub 还要求 gh 登录带 `workflow` 权限：`gh auth refresh -s workflow` 后再 push。
+
+> **为什么服务器不直接 `git pull`？** 这台主机访问 `github.com` 会超时（2026-12-18 实测 `git ls-remote` 60 秒无响应），所以服务器上的 `origin` 是本地 bare 仓库，部署走 SSH 推送；GitHub 由本地仓库负责同步。如果代码是在 GitHub 网页上改的，先在本地 `git pull --rebase origin main`，再 `git push deploy main`。
+>
+> 服务器上没有安装 Node，部署只依赖 Docker；需要手动重跑时，登录服务器后执行 `cd /home/ubuntu/market-pulse && ./scripts/deploy.sh`。
+
 ## 每日检查
 
 ```bash
@@ -279,6 +311,8 @@ node scripts/daily-check.mjs
 推送 `v*` 标签会自动创建 GitHub Release：
 
 ```bash
+# 1) 先把 package.json 的 version 改成 0.2.0，并在 CHANGELOG.md 记一笔，提交并推送 main
+# 2) 打与版本号一致的 annotated tag 并推送
 git tag -a v0.2.0 -m "Market Pulse v0.2.0" -m "- 新增 xxx
 - 修复 yyy"
 git push origin v0.2.0
@@ -286,7 +320,8 @@ git push origin v0.2.0
 
 - tag 的注释正文会成为 Release 开头，后面自动附上 GitHub 生成的 changelog
 - tag 带 `-rc` / `-beta` 后缀会自动标为 prerelease
-- `package.json` 的 `version` 必须与 tag 一致，否则 workflow 会失败
+- `package.json` 的 `version` 必须与 tag 一致（`v0.2.0` ↔ `0.2.0`，prerelease 后缀可带），否则 workflow 会失败
+- 不要在 GitHub 网页上先手工创建同名 Release：workflow 会自己创建；先手工创建会让 `gh release create` 报 `release already exists`
 - 详细变更记录维护在 [CHANGELOG.md](CHANGELOG.md)
 
 ## 贡献

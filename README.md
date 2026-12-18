@@ -246,6 +246,9 @@ cloudflared tunnel --url http://127.0.0.1:5173
 更新流程（本地仓库）：
 
 ```bash
+# 0) 开始前先和 GitHub 同步（如果 GitHub 上有新提交）
+git pull --rebase origin main
+
 # 1) 改代码并提交
 git add -A && git commit -m "feat: ..."
 
@@ -312,7 +315,8 @@ node scripts/daily-check.mjs
 
 ```bash
 # 1) 先把 package.json 的 version 改成 0.2.0，并在 CHANGELOG.md 记一笔，提交并推送 main
-# 2) 打与版本号一致的 annotated tag 并推送
+# 2) 要让线上也更新到新版本：git push deploy main
+# 3) 打与版本号一致的 annotated tag 并推送
 git tag -a v0.2.0 -m "Market Pulse v0.2.0" -m "- 新增 xxx
 - 修复 yyy"
 git push origin v0.2.0

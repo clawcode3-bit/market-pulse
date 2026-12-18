@@ -9,6 +9,7 @@
 
 - 线上部署链路：本地 `git push deploy main` → 服务器 bare 仓库 `post-receive` 钩子 → `scripts/deploy.sh`（构建镜像、替换容器、健康检查、失败回滚）
 - README「线上主机」一节，说明更新与同步流程
+- `scripts/publish.sh` 一键发布脚本（自动提交 → 同步 GitHub → 推服务器部署），README 补充用法
 
 ## [0.1.3] - 2026-11-07
 

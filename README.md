@@ -259,6 +259,16 @@ git push origin main
 git push deploy main
 ```
 
+如果不想手敲上面的步骤，可以用一键发布脚本：
+
+```bash
+./scripts/publish.sh "feat: 这次更新了什么"
+```
+
+它会依次完成：`git add -A` 并提交 → 与 GitHub 同步（rebase）→ 推 GitHub → 推 `deploy` 触发服务器构建部署；GitHub 网络失败会自动重试 3 次，如果仍失败，本地提交已经保留，稍后重跑脚本即可。它会提交当前工作区的所有改动，运行前先确认 `git status` 里没有不想提交的文件。
+
+> **保存文件本身不会触发同步或部署**：必须提交并推送。推送到服务器之后，构建镜像、替换容器、健康检查和失败回滚才是自动的。
+
 `git push deploy main` 会触发服务器 bare 仓库的 `post-receive` 钩子：把 `/home/ubuntu/market-pulse` 更新到最新提交，再执行 `scripts/deploy.sh` 重建并重启容器。推送输出里会看到构建日志和 `[deploy] OK ...`；最后访问 <http://212.64.20.113:5173/> 或 `curl http://212.64.20.113:5173/api/health` 确认。
 
 同步 GitHub 时如果遇到 `Error in the HTTP2 framing layer`，用 `git -c http.version=HTTP/1.1 push origin main`（本仓库已设置 `http.version=HTTP/1.1`）。如果改动包含 `.github/workflows/` 下的文件，GitHub 还要求 gh 登录带 `workflow` 权限：`gh auth refresh -s workflow` 后再 push。
